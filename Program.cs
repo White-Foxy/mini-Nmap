@@ -1,7 +1,9 @@
 ﻿using System.Net.Sockets;
+using System.Net;
 
 
 bool nmapRunning = true;
+bool scanTestsSucceeded = false;
 
 Console.ForegroundColor = ConsoleColor.Magenta;
 
@@ -11,53 +13,69 @@ Console.WriteLine("Hier kannst du Ports scannen und sie beobachten.");
 
 Console.ResetColor();
 
-do
+// erst schauen obs Scannen überhaupt klappt, sonst gar nicht anfangen
+if (!await ProgrammTestAsync())
 {
-    Console.WriteLine();
-    Console.WriteLine("Es braucht ein paar Informationen, um den Port zu prüfen:");
+    scanTestsSucceeded = false;
+}
+else
+{
+    scanTestsSucceeded = true;
+}
 
-    Console.Write("IP oder Hostname: ");
-    string host = (Console.ReadLine() ?? "").Trim();
 
-    if (host == "")
+if (scanTestsSucceeded)
+{
+
+    do
     {
-        Console.ForegroundColor = ConsoleColor.Red;
-        Console.WriteLine("Keine Adresse eingegeben.");
-        Console.ResetColor();
-        continue; // nochmal von vorne
-    }
-
-    Console.Write("Ports (z.B. 80 oder 20-25 oder 10, 244, 20-25): ");
-    string portInput = (Console.ReadLine() ?? "").Trim();
-
-    if (!TryParsePorts(portInput, out List<int> ports))
-    {
-        Console.ForegroundColor = ConsoleColor.Red;
         Console.WriteLine();
-        Console.WriteLine("Ungültige Ports.");
+        Console.WriteLine("Es braucht ein paar Informationen, um den Port zu prüfen:");
+
+        Console.Write("IP oder Hostname: ");
+        string host = (Console.ReadLine() ?? "").Trim();
+
+        if (host == "")
+        {
+            Console.ForegroundColor = ConsoleColor.Red;
+            Console.WriteLine("Keine Adresse eingegeben.");
+            Console.ResetColor();
+            continue; // nochmal von vorne
+        }
+
+        Console.Write("Ports (z.B. 80 oder 20-25 oder 10, 244, 20-25): ");
+        string portInput = (Console.ReadLine() ?? "").Trim();
+
+        if (!TryParsePorts(portInput, out List<int> ports))
+        {
+            Console.ForegroundColor = ConsoleColor.Red;
+            Console.WriteLine();
+            Console.WriteLine("Ungültige Ports.");
+            Console.ResetColor();
+            continue;
+        }
+
+        Console.WriteLine();
+        Console.ForegroundColor = ConsoleColor.Green;
+        Console.WriteLine($"Prüfe {host}: {ports.Count} Port(s) ...");
         Console.ResetColor();
-        continue;
-    }
 
-    Console.WriteLine();
-    Console.ForegroundColor = ConsoleColor.Green;
-    Console.WriteLine($"Prüfe {host}: {ports.Count} Port(s) ...");
-    Console.ResetColor();
+        // jeden Port aus der Liste durchgehen
+        foreach (int port in ports)
+        {
+            // Windows braucht ~2s bis "abgelehnt" kommt, darunter wird alles als gefiltert erkannt
+            PortState state = await CheckPortAsync(host, port, timeoutMs: 3000);
+            PrintResult(port, state);
 
-    // jeden Port aus der Liste durchgehen
-    foreach (int port in ports)
-    {
-        // Windows braucht ~2s bis "abgelehnt" kommt, darunter wird alles als gefiltert erkannt
-        PortState state = await CheckPortAsync(host, port, timeoutMs: 3000);
-        PrintResult(port, state);
+            // Host gibts nicht, dann bringts nix weiterzumachen
+            if (state == PortState.HostNotFound) break;
+        }
 
-        // Host gibts nicht, dann bringts nix weiterzumachen
-        if (state == PortState.HostNotFound) break;
-    }
+        nmapRunning = WantToContinue();
 
-    nmapRunning = WantToContinue();
+    } while (nmapRunning);
 
-} while (nmapRunning);
+}
 
 Console.ForegroundColor = ConsoleColor.DarkRed;
 Console.Clear();
@@ -65,6 +83,89 @@ Console.WriteLine();
 Console.WriteLine("mini Nmap wird beendet...");
 Console.WriteLine();
 Console.ResetColor();
+
+
+// Selbsttest: kleiner Server auf freiem Port
+static async Task<bool> ProgrammTestAsync()
+{
+    Console.ForegroundColor = ConsoleColor.Blue;
+    Console.WriteLine();
+    Console.WriteLine("Selbsttest gestartet...");
+    Console.ResetColor();
+
+    await Task.Delay(1000);
+
+    bool test1 = false;
+    bool test2 = false;
+
+    // Port 0 = Windows sucht selbst einen freien aus
+    var listener = new TcpListener(IPAddress.Loopback, 0);
+    listener.Start();
+    int testPort = ((IPEndPoint)listener.LocalEndpoint).Port;
+
+    PortState openResult = await CheckPortAsync("127.0.0.1", testPort, timeoutMs: 3000);
+
+    if (openResult == PortState.Open)
+    {
+        Console.ForegroundColor = ConsoleColor.Green;
+        Console.WriteLine();
+        Console.WriteLine("Selbsttest erfolgreich: Portprüfung funktioniert.");
+        Console.ResetColor();
+        test1 = true;
+    }
+    else
+    {
+        Console.ForegroundColor = ConsoleColor.Red;
+        Console.WriteLine();
+        Console.WriteLine("Selbsttest fehlgeschlagen: Ein offener Port wurde nicht erkannt.");
+        Console.ResetColor();
+    }
+
+    listener.Stop();
+
+    await Task.Delay(1000);
+
+    PortState closedResult = await CheckPortAsync("127.0.0.1", testPort, timeoutMs: 3000);
+
+    if (closedResult == PortState.Closed)
+    {
+        Console.ForegroundColor = ConsoleColor.Green;
+        Console.WriteLine();
+        Console.WriteLine("Selbsttest erfolgreich: Portprüfung erkennt geschlossene Ports.");
+        Console.ResetColor();
+        test2 = true;
+    }
+    else
+    {
+        Console.ForegroundColor = ConsoleColor.Red;
+        Console.WriteLine();
+        Console.WriteLine("Selbsttest fehlgeschlagen: Portprüfung erkennt geschlossene Ports nicht.");
+        Console.ResetColor();
+    }
+
+    await Task.Delay(1000);
+
+    if (test1 && test2)
+    {
+        Console.ForegroundColor = ConsoleColor.Blue;
+        Console.WriteLine();
+        Console.WriteLine("Selbsttest erfolgreich: mini Nmap kann Ports prüfen.");
+        Console.WriteLine("mini Nmap ist bereit für den Einsatz:");
+        Console.WriteLine();
+        Console.ResetColor();
+        await Task.Delay(1000);
+        return true;
+    }
+    else
+    {
+        Console.ForegroundColor = ConsoleColor.Red;
+        Console.WriteLine();
+        Console.WriteLine("Selbsttest fehlgeschlagen: mini Nmap kann keine Ports prüfen.");
+        Console.WriteLine("Bitte überprüfe deine Firewall und Netzwerkverbindung.");
+        Console.ResetColor();
+        return false;
+    }
+}
 
 
 // Verbindet sich mit dem Port und schaut was passiert:

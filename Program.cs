@@ -60,16 +60,22 @@ if (scanTestsSucceeded)
         Console.WriteLine($"Prüfe {host}: {ports.Count} Port(s) ...");
         Console.ResetColor();
 
+        // hier kommt jedes Ergebnis rein, damit wir am Schluss eine Übersicht machen können
+        var results = new List<(int Port, PortState State)>();
+
         // jeden Port aus der Liste durchgehen
         foreach (int port in ports)
         {
             // Windows braucht ~2s bis "abgelehnt" kommt, darunter wird alles als gefiltert erkannt
             PortState state = await CheckPortAsync(host, port, timeoutMs: 3000);
             PrintResult(port, state);
+            results.Add((port, state)); // innere Klammern = ein Tupel
 
             // Host gibts nicht, dann bringts nix weiterzumachen
             if (state == PortState.HostNotFound) break;
         }
+
+        PrintSummary(results);
 
         nmapRunning = WantToContinue();
 
@@ -265,6 +271,34 @@ static void PrintResult(int port, PortState state)
     };
     Console.WriteLine($"Port {port} ist {Describe(state)}");
     Console.ResetColor();
+}
+
+// Übersicht nach dem Scan: wie viele offen/zu/gefiltert und welche offen sind
+static void PrintSummary(List<(int Port, PortState State)> results)
+{
+    // Host nicht gefunden = es gibt nix zusammenzufassen
+    if (results.Any(r => r.State == PortState.HostNotFound)) return;
+
+    int open = results.Count(r => r.State == PortState.Open);
+    int closed = results.Count(r => r.State == PortState.Closed);
+    int filtered = results.Count(r => r.State == PortState.Filtered);
+
+    Console.WriteLine();
+    Console.ForegroundColor = ConsoleColor.Blue;
+    Console.WriteLine($"Fertig: {open} offen, {closed} geschlossen, {filtered} gefiltert");
+    Console.ResetColor();
+
+    // die offenen nochmal extra, sonst muss man sie bei vielen Ports suchen
+    if (open > 0)
+    {
+        Console.ForegroundColor = ConsoleColor.Green;
+        Console.WriteLine("Offene Ports:");
+        foreach (var r in results.Where(r => r.State == PortState.Open))
+        {
+            Console.WriteLine($"  {r.Port}");
+        }
+        Console.ResetColor();
+    }
 }
 
 static string Describe(PortState state) => state switch

@@ -23,16 +23,28 @@ python -m http.server 8000
 
 - [x] 1. Einen einzelnen Port prüfen
 - [x] 2. Einen Portbereich scannen
-- [ ] 3. Parallelisieren und Timeouts
+- [x] 3. Parallelisieren und Timeouts
 - [ ] 4. Ping-Sweep über ein Subnetz
 - [ ] 5. Banner Grabbing / Dienst-Erkennung
 - [ ] 6. Saubere Ausgabe und Export (JSON)
 
 ## Changelog
 
+**Session summarys unter [Summarys](Summarys/)**
+
 ### next session
-- [ ] Schritt 3: parallel scannen, damit `1-1024` nicht ewig dauert
+- [ ] Schritt 4: Ping-Sweep über ein Subnetz
 - [ ] Einen echt gefilterten Port testen (z.B. per Firewall-Regel)
+
+### 26.11.2026
+- [x] Ports werden parallel gescannt, max. 200 gleichzeitig (`SemaphoreSlim` + `Task.WhenAll`)
+- [x] `1-1024` auf `127.0.0.1` dauert jetzt ~12 s statt über eine halbe Stunde
+- [x] Host wird nur einmal per DNS aufgelöst, IPv4 bevorzugt
+- [x] Host wird direkt nach der Eingabe geprüft (mit IP als Bestätigung), nicht erst beim Scan
+- [x] Gefilterte Ports zeigen den Grund an: Timeout oder genauer Socket-Fehler (z.B. `AccessDenied` bei Port 137)
+- [x] Übersicht listet auch die gefilterten Ports auf
+- [x] Fortschrittsanzeige während dem Scan und Dauer am Schluss
+- [x] Bei mehr als 30 Ports nur noch die Übersicht statt jede Zeile einzeln
 
 ### 20.11.2026
 - [x] Mehrere Ports auf einmal eingeben: `80`, `20-25` oder `10, 244, 20-25`

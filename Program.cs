@@ -1,5 +1,6 @@
 ﻿using System.Net.Sockets;
 using System.Net;
+using System.Diagnostics; // für die Stoppuhr
 
 
 bool nmapRunning = true;
@@ -43,6 +44,22 @@ if (scanTestsSucceeded)
             continue; // nochmal von vorne
         }
 
+        // gleich hier schauen obs den Host gibt, dann muss man nicht erst Ports eintippen
+        // (und nur einmal auflösen, sonst fragt jeder Port nochmal beim DNS nach)
+        string? ip = await ResolveHostAsync(host);
+
+        if (ip == null)
+        {
+            Console.ForegroundColor = ConsoleColor.Red;
+            Console.WriteLine($"Host \"{host}\" nicht gefunden.");
+            Console.ResetColor();
+            continue;
+        }
+
+        Console.ForegroundColor = ConsoleColor.DarkGray;
+        Console.WriteLine($"  -> {ip}");
+        Console.ResetColor();
+
         Console.Write("Ports (z.B. 80 oder 20-25 oder 10, 244, 20-25): ");
         string portInput = (Console.ReadLine() ?? "").Trim();
 
@@ -57,25 +74,29 @@ if (scanTestsSucceeded)
 
         Console.WriteLine();
         Console.ForegroundColor = ConsoleColor.Green;
-        Console.WriteLine($"Prüfe {host}: {ports.Count} Port(s) ...");
+        Console.WriteLine($"Prüfe {host} ({ip}): {ports.Count} Port(s) ...");
         Console.ResetColor();
 
-        // hier kommt jedes Ergebnis rein, damit wir am Schluss eine Übersicht machen können
-        var results = new List<(int Port, PortState State)>();
+        var stopwatch = Stopwatch.StartNew();
 
-        // jeden Port aus der Liste durchgehen
-        foreach (int port in ports)
+        // Windows braucht ~2s bis "abgelehnt" kommt, deshalb 3s Timeout.
+        // Dafür laufen bis zu 200 Ports gleichzeitig, dann ists trotzdem schnell
+        var results = await ScanPortsAsync(ip, ports, maxParallel: 200, timeoutMs: 3000);
+
+        stopwatch.Stop();
+
+        // bei wenigen Ports jeden einzeln zeigen, bei vielen reicht die Übersicht
+        if (results.Count <= 30)
         {
-            // Windows braucht ~2s bis "abgelehnt" kommt, darunter wird alles als gefiltert erkannt
-            PortState state = await CheckPortAsync(host, port, timeoutMs: 3000);
-            PrintResult(port, state);
-            results.Add((port, state)); // innere Klammern = ein Tupel
-
-            // Host gibts nicht, dann bringts nix weiterzumachen
-            if (state == PortState.HostNotFound) break;
+            Console.WriteLine();
+            foreach (var r in results)
+            {
+                PrintResult(r.Port, r.State, r.Reason);
+            }
         }
 
         PrintSummary(results);
+        Console.WriteLine($"Dauer: {stopwatch.Elapsed.TotalSeconds:0.0} s");
 
         nmapRunning = WantToContinue();
 
@@ -174,8 +195,15 @@ static async Task<bool> ProgrammTestAsync()
 }
 
 
-// Verbindet sich mit dem Port und schaut was passiert:
+// kurze Version, wenn nur der Zustand interessiert (z.B. beim Selbsttest)
 static async Task<PortState> CheckPortAsync(string host, int port, int timeoutMs)
+{
+    var (state, _) = await CheckPortDetailedAsync(host, port, timeoutMs);
+    return state;
+}
+
+// Verbindet sich mit dem Port und schaut was passiert, plus Grund warum
+static async Task<(PortState State, string Reason)> CheckPortDetailedAsync(string host, int port, int timeoutMs)
 {
     using var client = new TcpClient();
     using var cts = new CancellationTokenSource(timeoutMs); // für den Timeout
@@ -183,27 +211,91 @@ static async Task<PortState> CheckPortAsync(string host, int port, int timeoutMs
     try
     {
         await client.ConnectAsync(host, port, cts.Token); // klappt = offen
-        return PortState.Open;
+        return (PortState.Open, "");
     }
     catch (OperationCanceledException)
     {
-        // Timeout
-        return PortState.Filtered;
+        // keine Antwort = meistens verwirft eine Firewall die Pakete einfach
+        return (PortState.Filtered, $"keine Antwort nach {timeoutMs} ms (Timeout)");
     }
     catch (SocketException ex) when (ex.SocketErrorCode == SocketError.ConnectionRefused)
     {
         // Verbindung abgelehnt = Port geschlossen
-        return PortState.Closed;
+        return (PortState.Closed, "");
     }
     catch (SocketException ex) when (ex.SocketErrorCode == SocketError.HostNotFound)
     {
         // Host gibts nicht, z.B. vertippt
-        return PortState.HostNotFound;
+        return (PortState.HostNotFound, "");
     }
-    catch (SocketException)
+    catch (SocketException ex)
     {
-        return PortState.Filtered; // alles andere = gefiltert (meistens Firewall)
+        // alles andere = gefiltert, aber den genauen Fehler merken wir uns
+        return (PortState.Filtered, $"{ex.SocketErrorCode}: {ex.Message}");
     }
+}
+
+// Hostname --> IP, null wenns den Host nicht gibt
+static async Task<string?> ResolveHostAsync(string host)
+{
+    try
+    {
+        IPAddress[] addresses = await Dns.GetHostAddressesAsync(host);
+
+        // IPv4 lieber, z.B. "localhost" gibt sonst oft ::1 zurück
+        IPAddress? ip = addresses.FirstOrDefault(a => a.AddressFamily == AddressFamily.InterNetwork)
+                        ?? addresses.FirstOrDefault();
+
+        return ip?.ToString();
+    }
+    catch (Exception ex) when (ex is SocketException || ex is ArgumentException)
+    {
+        return null; // vertippt oder gibts nicht
+    }
+}
+
+// scannt alle Ports gleichzeitig, aber nie mehr als maxParallel auf einmal
+static async Task<List<(int Port, PortState State, string Reason)>> ScanPortsAsync(string host, List<int> ports, int maxParallel, int timeoutMs)
+{
+    // wie ein Türsteher: nur maxParallel Scans dürfen gleichzeitig rein
+    using var gate = new SemaphoreSlim(maxParallel);
+    int done = 0;
+    object consoleLock = new();
+
+    async Task<(int Port, PortState State, string Reason)> ScanOneAsync(int port)
+    {
+        await gate.WaitAsync(); // warten bis ein Platz frei ist
+        try
+        {
+            var (state, reason) = await CheckPortDetailedAsync(host, port, timeoutMs);
+
+            // mehrere Tasks zählen gleichzeitig hoch, Interlocked macht das sicher
+            Interlocked.Increment(ref done);
+
+            // sonst schreiben zwei gleichzeitig in die Konsole und es gibt Salat.
+            // Zähler erst hier drin lesen, sonst kann ein langsamer Task mit
+            // einem alten Wert die Anzeige wieder zurücksetzen (z.B. 340/347)
+            lock (consoleLock)
+            {
+                Console.Write($"\rGescannt: {Volatile.Read(ref done)}/{ports.Count}");
+            }
+
+            return (port, state, reason);
+        }
+        finally
+        {
+            gate.Release(); // Platz wieder freigeben, auch wenns knallt
+        }
+    }
+
+    // startet alle Tasks, der Semaphore bremst sie dann
+    var tasks = ports.Select(ScanOneAsync).ToList();
+
+    // warten bis alle fertig sind, die Reihenfolge bleibt wie in ports (also sortiert)
+    var results = await Task.WhenAll(tasks);
+
+    Console.WriteLine(); // nach der Fortschrittszeile
+    return results.ToList();
 }
 
 // macht aus "10, 244, 20-25" eine Liste mit allen Ports
@@ -260,8 +352,8 @@ static bool TryParseRange(string input, out int start, out int end)
     return start >= 1 && end <= 65535 && start <= end;
 }
 
-// Ergebnis farbig ausgeben
-static void PrintResult(int port, PortState state)
+// Ergebnis farbig ausgeben, bei gefiltert mit Grund
+static void PrintResult(int port, PortState state, string reason = "")
 {
     Console.ForegroundColor = state switch
     {
@@ -269,12 +361,16 @@ static void PrintResult(int port, PortState state)
         PortState.Closed => ConsoleColor.Red,
         _ => ConsoleColor.Yellow
     };
-    Console.WriteLine($"Port {port} ist {Describe(state)}");
+
+    string text = $"Port {port} ist {Describe(state)}";
+    if (reason != "") text += $" -> {reason}";
+
+    Console.WriteLine(text);
     Console.ResetColor();
 }
 
-// Übersicht nach dem Scan: wie viele offen/zu/gefiltert und welche offen sind
-static void PrintSummary(List<(int Port, PortState State)> results)
+// Übersicht nach dem Scan: wie viele offen/zu/gefiltert und welche offen/gefiltert sind
+static void PrintSummary(List<(int Port, PortState State, string Reason)> results)
 {
     // Host nicht gefunden = es gibt nix zusammenzufassen
     if (results.Any(r => r.State == PortState.HostNotFound)) return;
@@ -299,13 +395,25 @@ static void PrintSummary(List<(int Port, PortState State)> results)
         }
         Console.ResetColor();
     }
+
+    // bei gefilterten will man wissen warum, Timeout und Fehler sind was anderes
+    if (filtered > 0)
+    {
+        Console.ForegroundColor = ConsoleColor.Yellow;
+        Console.WriteLine("Gefilterte Ports:");
+        foreach (var r in results.Where(r => r.State == PortState.Filtered))
+        {
+            Console.WriteLine($"  {r.Port} -> {r.Reason}");
+        }
+        Console.ResetColor();
+    }
 }
 
 static string Describe(PortState state) => state switch
 {
     PortState.Open => "OFFEN",
     PortState.Closed => "GESCHLOSSEN",
-    PortState.Filtered => "GEFILTERT (keine Antwort / Timeout) ÜBERPRÜFE FIREWALL!",
+    PortState.Filtered => "GEFILTERT", // Grund kommt separat dazu
     PortState.HostNotFound => "nicht prüfbar: Host nicht gefunden",
     _ => "unbekannt"
 };

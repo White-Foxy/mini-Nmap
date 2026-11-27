@@ -25,16 +25,35 @@ python -m http.server 8000
 - [x] 2. Einen Portbereich scannen
 - [x] 3. Parallelisieren und Timeouts
 - [ ] 4. Ping-Sweep über ein Subnetz
-- [ ] 5. Banner Grabbing / Dienst-Erkennung
-- [ ] 6. Saubere Ausgabe und Export (JSON)
+  - [x] Teil 0: Menü mit Pfeiltasten (Spectre.Console)
+  - [x] Teil 1: einzelnen Host anpingen
+  - [x] Teil 2: IP-Bereich einlesen (`192.168.1.1-254`)
+  - [ ] Teil 3: alle Adressen parallel pingen
+  - [ ] Teil 4: Ausgabe mit Latenz und Hostname
+- [ ] 5. Filter-Diagnose: herausfinden, wo ein gefilterter Port blockiert wird
+  - Antworttyp auswerten (RST, ICMP „administratively prohibited“, Timeout)
+  - Vergleichstests (andere Ports am selben Host, gleicher Port zu anderem Ziel)
+  - ICMP-Traceroute mit `Ping` und steigender TTL
+  - Ergebnis: liegts am Ziel, am Weg oder bei mir? (Bei stillem Verwerfen nie 100 % sicher)
+- [ ] 6. Banner Grabbing / Dienst-Erkennung
+- [ ] 7. Saubere Ausgabe und Export (JSON)
 
 ## Changelog
 
 **Session summarys unter [Summarys](Summarys/)**
 
 ### next session
-- [ ] Schritt 4: Ping-Sweep über ein Subnetz
+- [ ] Schritt 4, Teil 3: alle Adressen parallel pingen (gleiches Muster wie `ScanPortsAsync`)
+- [ ] Schritt 4, Teil 4: Liste der Hosts, die online sind, mit Latenz und Hostname
 - [ ] Einen echt gefilterten Port testen (z.B. per Firewall-Regel)
+
+### 27.11.2026
+- [x] Spectre.Console eingebunden, Hauptmenü mit Pfeiltasten: Portscan, Ping-Sweep, Beenden
+- [x] Portscan in eigene Funktion `RunPortScanAsync` verschoben, nach „n“ gehts zurück ins Menü
+- [x] Selbsttest fehlgeschlagen = Programm endet direkt
+- [x] Einzelnen Host anpingen mit `Ping` und Latenz in ms
+- [x] IP-Bereich einlesen: `192.168.1.5` oder `192.168.1.1-254`
+- [x] Filter-Diagnose als Schritt 5 in die Roadmap aufgenommen
 
 ### 26.11.2026
 - [x] Ports werden parallel gescannt, max. 200 gleichzeitig (`SemaphoreSlim` + `Task.WhenAll`)

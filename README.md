@@ -24,17 +24,17 @@ python -m http.server 8000
 - [x] 1. Einen einzelnen Port prüfen
 - [x] 2. Einen Portbereich scannen
 - [x] 3. Parallelisieren und Timeouts
-- [ ] 4. Ping-Sweep über ein Subnetz
+- [x] 4. Ping-Sweep über ein Subnetz
   - [x] Teil 0: Menü mit Pfeiltasten (Spectre.Console)
   - [x] Teil 1: einzelnen Host anpingen
   - [x] Teil 2: IP-Bereich einlesen (`192.168.1.1-254`)
-  - [ ] Teil 3: alle Adressen parallel pingen
-  - [ ] Teil 4: Ausgabe mit Latenz und Hostname
+  - [x] Teil 3: alle Adressen parallel pingen
+  - [x] Teil 4: Ausgabe mit Latenz und Hostname
 - [ ] 5. Filter-Diagnose: herausfinden, wo ein gefilterter Port blockiert wird
-  - Antworttyp auswerten (RST, ICMP „administratively prohibited“, Timeout)
-  - Vergleichstests (andere Ports am selben Host, gleicher Port zu anderem Ziel)
-  - ICMP-Traceroute mit `Ping` und steigender TTL
-  - Ergebnis: liegts am Ziel, am Weg oder bei mir? (Bei stillem Verwerfen nie 100 % sicher)
+  - [x] Antworttyp auswerten (RST, ICMP „administratively prohibited“, Timeout)
+  - [x] Vergleichstests (andere Ports am selben Host, gleicher Port zu anderem Ziel)
+  - [ ] ICMP-Traceroute mit `Ping` und steigender TTL
+  - [ ] Ergebnis: liegts am Ziel, am Weg oder bei mir? (Bei stillem Verwerfen nie 100 % sicher)
 - [ ] 6. Banner Grabbing / Dienst-Erkennung
 - [ ] 7. Saubere Ausgabe und Export (JSON)
 
@@ -43,9 +43,17 @@ python -m http.server 8000
 **Session summarys unter [Summarys](Summarys/)**
 
 ### next session
-- [ ] Schritt 4, Teil 3: alle Adressen parallel pingen (gleiches Muster wie `ScanPortsAsync`)
-- [ ] Schritt 4, Teil 4: Liste der Hosts, die online sind, mit Latenz und Hostname
+- [ ] Schritt 5: ICMP-Traceroute mit `Ping` und steigender TTL
+- [ ] Schritt 5: Einschätzung mit dem Traceroute zusammenführen
 - [ ] Einen echt gefilterten Port testen (z.B. per Firewall-Regel)
+
+### 01.12.2026
+- [x] Ping-Sweep pingt ganze Bereiche parallel (max. 64 gleichzeitig, `PingAllAsync`)
+- [x] Tabelle mit den Hosts, die online sind: IP, Latenz und Hostname (Reverse-DNS mit 2 s Timeout)
+- [x] Neuer Menüpunkt „Filter-Diagnose“
+- [x] Antworttyp auswerten: offen, RST, ICMP unerreichbar, lokal blockiert, Timeout (`ProbePortAsync`)
+- [x] Vergleichstests: andere Ports + Ping am selben Host, gleicher Port zu einem Vergleichsziel
+- [x] Kurze Einschätzung, ob es am Ziel, am Weg oder bei mir liegt
 
 ### 27.11.2026
 - [x] Spectre.Console eingebunden, Hauptmenü mit Pfeiltasten: Portscan, Ping-Sweep, Beenden

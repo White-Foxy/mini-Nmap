@@ -43,6 +43,7 @@ python -m http.server 8000
 **Session summarys unter [Summarys](Summarys/)**
 
 ### next session
+- [ ] AdventOfCode vergangene Tage nachholen
 - [ ] Schritt 5: ICMP-Traceroute mit `Ping` und steigender TTL
 - [ ] Schritt 5: Einschätzung mit dem Traceroute zusammenführen
 - [ ] Einen echt gefilterten Port testen (z.B. per Firewall-Regel)

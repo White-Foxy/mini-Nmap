@@ -7,7 +7,7 @@ Ein eigener, kleiner Netzwerk-Scanner als Lernprojekt.
 
 ## Version 1
 
-**Download: [V1.0.0 auf GitHub](https://github.com/White-Foxy/mini-Nmap/releases/tag/V1.0.0)**
+**Download: [V1.0.0 auf GitHub](https://github.com/White-Foxy/mini-Nmap/releases/tag/V1.X.X)**
 
 Das kann Version 1:
 - **Selbsttest** beim Start: prüft, ob das Erkennen von offenen und geschlossenen Ports funktioniert

@@ -5,6 +5,16 @@ Ein eigener, kleiner Netzwerk-Scanner als Lernprojekt.
 > [!Warning]
 > Nur das eigene Netz oder Geräte scannen, für die eine Erlaubnis vorliegt.
 
+## Version 1
+
+**Download: [V1.0.0 auf GitHub](https://github.com/White-Foxy/mini-Nmap/releases/tag/V1.0.0)**
+
+Das kann Version 1:
+- **Selbsttest** beim Start: prüft, ob das Erkennen von offenen und geschlossenen Ports funktioniert
+- **Portscan**: einzelne Ports, Bereiche und Listen (`80`, `20-25`, `10, 244, 20-25`), parallel mit max. 200 gleichzeitig
+- **Ping-Sweep**: ganze IP-Bereiche anpingen (`192.168.1.1-254`), mit Latenz und Hostname
+- **Filter-Diagnose**: Antworttyp eines gefilterten Ports auswerten und mit Vergleichstests eingrenzen, wo blockiert wird
+
 ## Starten
 
 ```
@@ -17,6 +27,21 @@ In einem zweiten Terminal einen Testserver starten:
 
 ```
 python -m http.server 8000
+```
+
+## Projektstruktur
+
+```
+Program.cs             Begrüssung, Selbsttest-Aufruf und Hauptmenü
+Models.cs              PortState, ResponseKind, ProbeResult
+Network.cs             DNS-Auflösung, Reverse-DNS, Ping
+PortChecker.cs         Port prüfen, Ports parallel scannen, Antworttyp auswerten
+InputParser.cs         Eingaben für Ports und IP-Bereiche einlesen
+SelfTest.cs            Selbsttest beim Start
+Features/
+  PortScan.cs          Menüpunkt Portscan
+  PingSweep.cs         Menüpunkt Ping-Sweep
+  FilterDiagnosis.cs   Menüpunkt Filter-Diagnose
 ```
 
 ## Roadmap
@@ -47,6 +72,11 @@ python -m http.server 8000
 - [ ] Schritt 5: ICMP-Traceroute mit `Ping` und steigender TTL
 - [ ] Schritt 5: Einschätzung mit dem Traceroute zusammenführen
 - [ ] Einen echt gefilterten Port testen (z.B. per Firewall-Regel)
+
+### 11.12.2026
+- [x] `Program.cs` in mehrere Dateien aufgeteilt (siehe [Projektstruktur](#projektstruktur))
+- [x] Gemeinsame Funktionen in `static class`es (`Network`, `PortChecker`, `InputParser`), Menüpunkte unter `Features/`
+- [x] Version 1 ([V1.0.0](https://github.com/White-Foxy/mini-Nmap/releases/tag/V1.0.0))
 
 ### 01.12.2026
 - [x] Ping-Sweep pingt ganze Bereiche parallel (max. 64 gleichzeitig, `PingAllAsync`)

@@ -76,7 +76,7 @@ Features/
 ### 11.12.2026
 - [x] `Program.cs` in mehrere Dateien aufgeteilt (siehe [Projektstruktur](#projektstruktur))
 - [x] Gemeinsame Funktionen in `static class`es (`Network`, `PortChecker`, `InputParser`), Menüpunkte unter `Features/`
-- [x] Version 1 ([V1.0.0](https://github.com/White-Foxy/mini-Nmap/releases/tag/V1.0.0))
+- [x] Version 1 ([V1.0.0](https://github.com/White-Foxy/mini-Nmap/releases/tag/V1.X.X))
 
 ### 01.12.2026
 - [x] Ping-Sweep pingt ganze Bereiche parallel (max. 64 gleichzeitig, `PingAllAsync`)

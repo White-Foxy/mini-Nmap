@@ -15,6 +15,18 @@ Das kann Version 1:
 - **Ping-Sweep**: ganze IP-Bereiche anpingen (`192.168.1.1-254`), mit Latenz und Hostname
 - **Filter-Diagnose**: Antworttyp eines gefilterten Ports auswerten und mit Vergleichstests eingrenzen, wo blockiert wird
 
+### Ein wichtiger Meilenstein
+
+Mit Version 1 hat Mini-Nmap einen wichtigen Meilenstein erreicht. Die grundlegenden Funktionen sind implementiert und das Programm ist für mich gleichzeitig ein wertvolles Lernprojekt.
+
+Bis zu diesem Stand, insbesondere bis zum Commit [e99064c](https://github.com/White-Foxy/mini-Nmap/commit/e99064ccdd1a84d2cedbceeb17ab5cea55ea8b1e), konnte ich mein Wissen über Netzwerke praktisch anwenden und vertiefen. Dazu gehören unter anderem der `TCP Three-Way Handshake`, die Analyse von `TCP-` und `ICMP-Antworten` sowie die Eingrenzung möglicher Ursachen für gefilterte Verbindungen.
+
+Dieses Projekt ist für mich besonders wertvoll, da ich dadurch praktische Erfahrungen sammeln konnte, die auch für eine spätere berufliche Laufbahn im Bereich Cybersecurity relevant sind, beispielsweise als **Network Security Engineer** oder **SOC Analyst**.
+
+Mini-Nmap werde ich auch nach Version 1 kontinuierlich weiterentwickeln und um zusätzliche Funktionen erweitern.
+
+
+# Nutzung
 ## Starten
 
 ```
@@ -68,10 +80,14 @@ Features/
 **Session summarys unter [Summarys](Summarys/)**
 
 ### next session
-- [ ] AdventOfCode vergangene Tage nachholen
+- [ ] `Technologie & Funktionsweise` in README einfügen
 - [ ] Schritt 5: ICMP-Traceroute mit `Ping` und steigender TTL
 - [ ] Schritt 5: Einschätzung mit dem Traceroute zusammenführen
 - [ ] Einen echt gefilterten Port testen (z.B. per Firewall-Regel)
+
+### 12.12.2026
+- [x] Version 1 fertig dokumentieren
+- [x] [Advent of Code](https://adventofcode.com/) Tag 4 und 10 fertig gelöst
 
 ### 11.12.2026
 - [x] `Program.cs` in mehrere Dateien aufgeteilt (siehe [Projektstruktur](#projektstruktur))

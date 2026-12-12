@@ -5,6 +5,9 @@ Ein eigener, kleiner Netzwerk-Scanner als Lernprojekt.
 > [!Warning]
 > Nur das eigene Netz oder Geräte scannen, für die eine Erlaubnis vorliegt.
 
+## Pictures
+See the Pictures [here](/Pictures/Pictures.md).
+
 ## Version 1
 
 **Download: [V1.0.0 auf GitHub](https://github.com/White-Foxy/mini-Nmap/releases/tag/V1.X.X)**
